@@ -37,3 +37,13 @@ Only 2 of 8 workers ever ran jobs
 - **Next problem:** the 3 failures happen when there is a gap between arrivals.
 
 ![Cycle 2 workers](images/cycle2-workers.png)
+
+## Cycle 3: Stop hiding budget overflow
+
+- **Problem:** free_cap used 100 - cpu_reserved.min(100). The min(100) hid overflow: at 220/100 it 
+  quietly reported 0 free instead of showing something was wrong.
+- **Fix:** use the client's constant, CPU_BUDGET = cpu_reserved and replace the misleading comments.
+- **Tests:** same 3 of 17 fail
+- **Full run:** 38.1 s (was 39.9 s) peak budget 100/100, average wait 8.9 s.
+
+![Cycle 3 workers](images/cycle3-workers.png)

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::client::policy::{Capacity, Policy, WaitingTask};
 use crate::client::recording::{Counters, TaskRecord};
-use crate::client::workload::{NUM_WORKERS, Task};
+use crate::client::workload::{CPU_BUDGET, NUM_WORKERS, Task};
 use crate::engine::Pool;
 
 // my job manager!! first come first served, like the line at the store.
@@ -36,8 +36,7 @@ impl Policy for Solution {
 
 // the engine was missing some stuff so i put it all here, way easier to find :)
 impl Solution {
-    // job got sent to a worker so it takes a worker. budget is NOT counted here on purpose!!
-    // the job is just sitting in the channel so why would it use budget. see on_start
+    // A dispatched job reservers one worker slot and its cost until it finish
     pub(crate) fn on_dispatch(c: &mut Counters, t: &Task) {
         c.workers_reserved += 1;
         c.dispatched += 1;
@@ -50,17 +49,16 @@ impl Solution {
         }
     }
 
-    // ok NOW the job is actually running so NOW it uses budget. zero wasted budget
+    // Budget is already reserved at dispatch, this only counts at the start
     pub(crate) fn on_start(c: &mut Counters, _t: &Task) {
         c.started += 1;
     }
 
-    // how many workers and how much budget are free. the min(100) is just so it cant
-    // go negative, it never goes over 100 anyway bc the manager checks first lol
+    // Free worker slots and budget for the next dispatch
     pub(crate) fn free_cap(c: &Counters) -> Capacity {
         Capacity {
             slots: NUM_WORKERS - c.workers_reserved,
-            budget: 100 - c.cpu_reserved.min(100),
+            budget: CPU_BUDGET - c.cpu_reserved,
         }
     }
 
@@ -72,8 +70,7 @@ impl Solution {
         e && (z || d)
     }
 
-    // every worker grabs the next job and runs it. while let is shorter than a loop
-    // and the lock is only held for like a nanosecond while it grabs the job
+    // Take a job, releasing the channel lock, then run it so all workers run in parallel.
     pub(crate) fn run_worker(
         w: usize,
         rx: Arc<Mutex<mpsc::Receiver<WaitingTask>>>,
