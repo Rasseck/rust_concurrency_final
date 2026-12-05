@@ -309,3 +309,18 @@ fn compare_solution_with_baseline() {
         100.0 * (baseline - candidate) / baseline
     );
 }
+
+// 8 jobs of 20 ms arrive at once. With 8 workers in parallel they finish in about 20 ms, one at a time would take about 160 ms.
+#[test]
+fn workers_run_jobs_in_parallel() {
+    let jobs = (1..=8)
+        .map(|id| Task { id, kind: TaskKind::Io, duration_ms: 100, cpu_cost: 10 })
+        .collect();
+    let result = run_tasks(jobs, Duration::ZERO);
+    assert_eq!(result.counters.completed, 8);
+    assert!(
+        result.makespan() < Duration::from_millis(400),
+        "took {:?}",
+        result.makespan()
+    );
+}

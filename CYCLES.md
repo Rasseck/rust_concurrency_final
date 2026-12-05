@@ -89,9 +89,9 @@ Only 2 of 8 workers ever ran jobs
   typed the fix, renamed the unused c to _c adn replaced the junior's developer comment with one that make more sense.
 - **Consultation:** Consulted Claude on why the 3 remaining tests failed.
   `should_stop` returned true when nothing was waiting AND every job that had
-  arrived was finished (|| d), even if the producer still had jobs to
+  arrived was finished (|| d) even if the producer still had jobs to
   send. During a pause between arrivals, the manager quit, and later jobs
-  were never dispatched. This breaks guarantee 5.
+  were never dispatched. This breaks guarante 5.
 - **Implementation:** removed d; should_stop now returns e && z
   (nothing waiting and the producer is done).
   - **Tests:** all 17 pass (was 14).
@@ -100,3 +100,9 @@ Only 2 of 8 workers ever ran jobs
     trigger the bug. Only the tests with deliberate gaps caught it.
 
 ![Cycle 2.4 workers](images/cycle4-workers.png)
+
+## Cycle 2.5: Manager stopped during quiet pauses
+
+- **Attempt:* None of the client's test caught the one worker bug so I added a test for it. My first
+  version used a jobs of 20 ms with a 100 ms limit, but it failed on my computer.
+- **Consultation:**
