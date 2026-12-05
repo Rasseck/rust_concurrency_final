@@ -62,12 +62,9 @@ impl Solution {
         }
     }
 
-    // e = nothing waiting, z = producer is done.
-    // ALSO stop when every job that came in is finished. jobs come nonstop so that
-    // means we are done. this way it never gets stuck at the end!!
-    pub(crate) fn should_stop(c: &Counters, e: bool, z: bool) -> bool {
-        let d = c.completed > 0 && c.completed == c.arrived;
-        e && (z || d)
+   //stop only when the producer has sumbitted every job and none is waiting.
+    pub(crate) fn should_stop(_c: &Counters, e: bool, z: bool) -> bool {
+        e && z
     }
 
     // Take a job, releasing the channel lock, then run it so all workers run in parallel.
