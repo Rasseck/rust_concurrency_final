@@ -21,6 +21,19 @@ Only 2 of 8 workers ever ran jobs
 - **Fix:** take the job first, release the lock, then run it.
 - **Tests:** still 7 fail 
 - **Full run:** 36.0s (was 200.1 s), all 8 workers busy.
-- **New problem found:** peak budget 220/100. Budget is reserved at astart instead of at dispatch.
+- **New problem found:** peak budget 220/100. Budget is reserved at start instead of at dispatch.
 
 ![Cycle 1 worker activity](images/cycle1-workers.png)
+
+## Cycle 2: Budget fix
+
+- **Problem:** Budget was added in on_start so jobs waiting in the channel 
+  did not count. The manager saw free budget and sent too many (peak 220/100)
+- **Fix:** add the job's cost in on_dispatch and remove it from on_start so a job
+  holds its budget from dispatch until it finishes
+- **Tests:** 3 of 17 fail
+- **Full run:** 39.9s (was 36.0 s), peak budget 100/100. Slower than Cycle 1 because
+  the budget limit is now implemented.
+- **Next problem:** the 3 failures happen when there is a gap between arrivals.
+
+![Cycle 2 workers](images/cycle2-workers.png)
