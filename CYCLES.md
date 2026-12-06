@@ -136,3 +136,85 @@ Only 2 of 8 workers ever ran jobs
 - **Lesson:** the best choice at each moment isn't always best for the whole run.
 
 ![Cycle 2.6 workers](images/cycle6-workers.png)
+
+### 2.7 Cpu first (faster)
+- **Attempt:** Skip ahead starved Cpu jobs. 
+  - Idea: give Cpu jobs first chance and let Io jobs fill the gaps. 
+  - Two queues: pop takes the oldest Cpu job if it fits, otherwise the oldest Io job if it fits.
+- **Consultation:** Consulted Claude on the design (two queues, TaskKind` to sort jobs in `push`, `len` counts both).
+- **Implementation:** all 18 tests pass.
+  - Run 1: Baseline 40.92 s vs Solution 37.14 s (**+9.22%**)
+
+  | | Cpu mean wait | Io mean wait | Jobs started in the last 5 s |
+  |---|---|---|---|
+  | Baseline | 9.0 s | 8.3 s | 32 Cpu, 51 Io |
+  | Cpu first | 5.4 s | 9.4 s | 16 Cpu, 153 Io |
+
+  Cpu jobs keep moving, and the run ends with small Io jobs that pack the
+  budget well, so few workers sit idle at the end.
+
+![Cycle 2.7 workers](images/cycle7-workers.png)
+
+## 3. Discourse
+
+### Alan Sandoval
+
+**Feedback:** His solution was similar to mine, which made the comparison useful.
+His Best Fit algorithm (dispatch the most costly job that fits) produced
++7.43%, which is near my Cpu first (+9.22%). The concept was the same,
+that the jobs of Cpu come first, followed by the jobs of Io, but he uses
+the entire queue every time in `pop()`, while I have two queues, which just
+check the front of each. Our views differ on First Fit, he obtained
++2.71%, I obtained -4.10%. We ran our algorithm just one time on random
+jobs, which is not enough.
+
+**What I learned:** His concurrent test is based on checking the overlapping of jobs start and end times rather than the time limit like mine did. This solves the problem I encountered in section 2.5 where my test failed in a busy system because of the 127ms vs 100ms limit.
+
+### Armando Sanchez
+
+**Feedback:** He logged his results at the end of each iteration (196 s up
+to the point where he locks on to his solution and then 37.9 s),
+making it quite easy to observe the impact of each lock. His `pop`
+enables processes to jump queues but also considers their waiting time,
+so that no process remains stuck forever. This is another approach to
+the starvation problem solved by Cpu first and Alan's Best Fit.
+According to his comparison, there was ms of difference from Baseline.
+
+## 4. Reflections
+
+What I learned is that the simplest solution does not have to be the
+best solution. Giving jobs a chance to jump ahead when the first one
+doesn't work sounds like an easy improvement, this was even attempted by
+some classmates as well. In my implementation, the system was slower,
+as Io jobs would keep jumping ahead, while Cpu jobs would pile up
+at the end with only two running simultaneously. It got faster (+9.22%)
+only when I gave the Cpu jobs preference. The solution for
+silent_pause was similarly logical, keeping `d` in `should_stop`
+sounds reasonable, but it only counts jobs that have already arrived, so the
+real fix was removing it.
+
+Other things I learned:
+- **Bugs can hide each other.** While only one worker ran at a time, the
+  budget never went over 100. Fixing the lock exposed the budget bug
+  (peak 220/100).
+- **A correct fix can make things "slower".** The run went from 36 s to
+  40 s after the budget fix, because the 36 s came from breaking the
+  limit.
+- **Passing tests does not prove that the software works correctly.** The
+  client’s tests have passed for all of the cases when jobs were running
+  one at a time, so I had to write my own test. Mine didn’t pass on a
+  loaded computer; Alan's test verifies if jobs overlap.
+- **One run isn't enough.** Alan measured First Fit as faster (+2.71%),
+  I measured it as slower (-4.10%). Small differences can flip between
+  runs, so results should be repeated and averaged.
+- **There's more than one way to prevent starvation.** Armando considered
+  how long a job has waited; Alan and I gave expensive jobs priority.
+- **Small steps make it easier.** Solving each issue at once
+  while measuring the effect, helped to understand the impact of
+  each action taken. This approach has helped me detect my own
+  errors as well, like running a file that was not saved before.
+
+**What would I do differently?** Start early. I had two weeks but did most 
+of the work close to the deadline, leaving no time to average the results 
+from several runs for each comparison, start long tasks early so that only 
+one long task wouldn't be done last, or combine CPU priority and waiting time.

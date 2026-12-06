@@ -4,29 +4,44 @@ use std::time::Duration;
 
 use crate::client::policy::{Capacity, Policy, WaitingTask};
 use crate::client::recording::{Counters, TaskRecord};
-use crate::client::workload::{CPU_BUDGET, NUM_WORKERS, Task};
+use crate::client::workload::{CPU_BUDGET, NUM_WORKERS, Task, TaskKind};
 use crate::engine::Pool;
 
-// my job manager!! first come first served, like the line at the store.
-// whoever came first goes first and nobody cuts. thats the fairest so its the best
+// Two lines: Cpu jobs get first chance so they don't pile up at the end;
+// Io jobs (cost 10) fill whatever budget is left.
 #[derive(Default)]
 pub(crate) struct Solution {
-    q: VecDeque<WaitingTask>,
+    cpu: VecDeque<WaitingTask>,
+    io: VecDeque<WaitingTask>,
 }
 
 impl Policy for Solution {
     fn push(&mut self, j: WaitingTask) {
-        self.q.push_back(j); // new jobs go to the back of the line
+        if j.task.kind == TaskKind::Cpu {
+            self.cpu.push_back(j);
+        } else {
+            self.io.push_back(j);
+        }
     }
 
     fn pop(&mut self, f: Capacity, _t: Duration) -> Option<WaitingTask> {
-    // Take the oldest waiting job that fits, even if it's not at the front.
-    let i = self.q.iter().position(|j| f.fits(j))?;
-    self.q.remove(i)
+        // Oldest Cpu job if it fits...
+        if let Some(j) = self.cpu.front() {
+            if f.fits(j) {
+                return self.cpu.pop_front();
+            }
+        }
+        // ...otherwise the oldest Io job if it fits.
+        if let Some(j) = self.io.front() {
+            if f.fits(j) {
+                return self.io.pop_front();
+            }
+        }
+        None
     }
 
     fn len(&self) -> usize {
-        self.q.len()
+        self.cpu.len() + self.io.len()
     }
 }
 
