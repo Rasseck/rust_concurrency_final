@@ -310,7 +310,8 @@ fn compare_solution_with_baseline() {
     );
 }
 
-// 8 jobs of 20 ms arrive at once. With 8 workers in parallel they finish in about 20 ms, one at a time would take about 160 ms.
+// 8 jobs of 100 ms arrive at once. In parallel they finish in about 100 ms one at a time would take about 800 ms. The 400 ms limit leaves room for a
+// busy machine while still catching one at a time workers.
 #[test]
 fn workers_run_jobs_in_parallel() {
     let jobs = (1..=8)

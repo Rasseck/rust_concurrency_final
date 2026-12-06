@@ -105,4 +105,34 @@ Only 2 of 8 workers ever ran jobs
 
 - **Attempt:* None of the client's test caught the one worker bug so I added a test for it. My first
   version used a jobs of 20 ms with a 100 ms limit, but it failed on my computer.
-- **Consultation:**
+- **Consultation:** Consulted Claude. `cargo test` runs tests at the same
+  time, and every job is a busy loop, so other tests compete for CPU cores
+  and slow it down. A timing test needs a wide gap between "parallel" and
+  "one at a time".
+- **Implementation:** 8 jobs of 100 ms at once, must finish in under 400 ms
+- Fails on the original code, passes with the 2.1 fix
+- **Tests:** 18 of 18 pass.
+
+### 2.6 Skip ahead (slower)
+- **Starting comparison:** same 1000 jobs, Baseline 41.18 s vs Solution
+  41.17 s (+0.03%). Expected about 0%: my policy was still first come,
+  first served, the same as Baseline. Differences under ~1–2% are noise.
+- **Attempt:** First come, first served wastes budget when a Cpu job (35) at
+  the front doesn't fit but Io jobs (10) behind it would. I changed `pop` to
+  take the oldest job that fits, even if it's not at the front.
+- **Result:** Baseline 38.37 s vs Solution 39.94 s (**−4.10%, slower**).
+- **Consultation:** Consulted Claude on why. The task timings show Cpu jobs
+  starving:
+
+  | | Cpu mean wait | Io mean wait | Jobs started in the last 5 s |
+  |---|---|---|---|
+  | Baseline | 9.5 s | 9.2 s | 39 Cpu, 89 Io |
+  | Skip ahead | 14.0 s | 2.2 s | 52 Cpu, 0 Io |
+
+  Io jobs fit almost any time, so they kept jumping ahead and Cpu jobs kept
+  getting skipped. At the end only Cpu jobs were left, and just 2 fit at a
+  time (70/100), so budget and workers sat idle.
+- **Implementation:** kept for the record; replaced in 2.7.
+- **Lesson:** the best choice at each moment isn't always best for the whole run.
+
+![Cycle 2.6 workers](images/cycle6-workers.png)
